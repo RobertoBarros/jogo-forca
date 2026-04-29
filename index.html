@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FORCA.GPT — Desafio Neural</title>
+  <style>
+    :root {
+      --bg:       #0d1117;
+      --surface:  #161b27;
+      --border:   #2d3a55;
+      --accent:   #38d9f5;
+      --accent2:  #a78bfa;
+      --danger:   #ff5572;
+      --success:  #23f5a0;
+      --text:     #e2ecff;
+      --muted:    #8a9bbe;
+      --glow:     0 0 14px rgba(56, 217, 245, 0.5);
+      --glow-r:   0 0 14px rgba(255, 85, 114, 0.6);
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Courier New', monospace;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+      background-image:
+        radial-gradient(ellipse at 20% 10%, rgba(167,139,250,0.12) 0%, transparent 50%),
+        radial-gradient(ellipse at 80% 90%, rgba(56,217,245,0.10) 0%, transparent 50%);
+    }
+
+    /* ── Header ── */
+    header {
+      width: 100%;
+      max-width: 860px;
+      text-align: center;
+      padding: 20px 0 10px;
+      position: relative;
+    }
+
+    .logo {
+      font-size: clamp(1.8rem, 5vw, 2.8rem);
+      font-weight: 700;
+      letter-spacing: 0.15em;
+      color: var(--accent);
+      text-shadow: var(--glow);
+      position: relative;
+      display: inline-block;
+    }
+
+    .logo span { color: var(--accent2); }
+
+    .logo::after {
+      content: '';
+      display: block;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--accent), var(--accent2), transparent);
+      margin-top: 6px;
+    }
+
+    .tagline {
+      font-size: 0.72rem;
+      letter-spacing: 0.3em;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-top: 4px;
+    }
+
+    /* ── Stats bar ── */
+    .stats {
+      display: flex;
+      gap: 24px;
+      justify-content: center;
+      margin: 16px 0;
+      font-size: 0.78rem;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+    }
+
+    .stat { display: flex; align-items: center; gap: 6px; }
+    .stat-val { color: var(--accent); font-weight: 700; font-size: 1rem; }
+    .stat-val.danger { color: var(--danger); text-shadow: var(--glow-r); }
+    .stat-val.success { color: var(--success); }
+
+    /* ── Main layout ── */
+    .game-area {
+      width: 100%;
+      max-width: 860px;
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 640px) {
+      .game-area { grid-template-columns: 1fr; }
+    }
+
+    /* ── Gallows panel ── */
+    .gallows-panel {
+      background: #1a2035;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    #gallows-svg {
+      width: 180px;
+      height: 200px;
+    }
+
+    .lives-dots {
+      display: flex;
+      gap: 7px;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--danger);
+      box-shadow: 0 0 6px rgba(255, 64, 96, 0.6);
+      transition: all 0.3s;
+    }
+
+    .dot.lost { background: var(--muted); box-shadow: none; }
+
+    .lives-label {
+      font-size: 0.68rem;
+      letter-spacing: 0.2em;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    /* ── Right panel ── */
+    .right-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* ── Category + hint ── */
+    .category-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(167, 139, 250, 0.18);
+      border: 1px solid rgba(167, 139, 250, 0.55);
+      border-radius: 20px;
+      padding: 5px 14px;
+      font-size: 0.72rem;
+      letter-spacing: 0.15em;
+      color: #a78bfa;
+      text-transform: uppercase;
+    }
+
+    .category-badge::before { content: '◈'; font-size: 0.9em; }
+
+    .hint-text {
+      font-size: 0.82rem;
+      color: #b8cbee;
+      line-height: 1.5;
+      background: #1a2035;
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent2);
+      border-radius: 0 8px 8px 0;
+      padding: 10px 14px;
+      font-style: italic;
+    }
+
+    /* ── Word display ── */
+    .word-display {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: flex-end;
+      min-height: 60px;
+    }
+
+    .letter-slot {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .letter-char {
+      width: 34px;
+      height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: var(--accent);
+      text-shadow: var(--glow);
+      letter-spacing: 0;
+      opacity: 0;
+      transform: translateY(-8px);
+      transition: opacity 0.3s, transform 0.3s;
+    }
+
+    .letter-char.revealed {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .letter-char.wrong-reveal {
+      color: var(--danger);
+      text-shadow: var(--glow-r);
+    }
+
+    .letter-line {
+      width: 34px;
+      height: 2px;
+      background: #3d5080;
+    }
+
+    .word-space { width: 16px; }
+
+    /* ── Keyboard ── */
+    .keyboard {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .key {
+      width: 38px;
+      height: 38px;
+      background: #1e2740;
+      border: 1px solid #3a4d72;
+      border-radius: 6px;
+      color: #dce8ff;
+      font-family: 'Courier New', monospace;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .key::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(255,255,255,0.05), transparent);
+      border-radius: inherit;
+    }
+
+    .key:hover:not(:disabled) {
+      border-color: var(--accent);
+      color: var(--accent);
+      box-shadow: var(--glow);
+      transform: translateY(-2px);
+    }
+
+    .key:disabled { cursor: default; transform: none; box-shadow: none; }
+    .key.hit  { background: rgba(56,217,245,0.18); border-color: var(--accent); color: var(--accent); }
+    .key.miss { background: rgba(255,85,114,0.14); border-color: rgba(255,85,114,0.5); color: #6a7a99; text-decoration: line-through; }
+
+    /* ── Overlay (win/lose) ── */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 12, 16, 0.88);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.4s;
+    }
+
+    .overlay.active { opacity: 1; pointer-events: all; }
+
+    .result-card {
+      background: #1a2035;
+      border: 1px solid #3a4d72;
+      border-radius: 16px;
+      padding: 40px 48px;
+      text-align: center;
+      max-width: 440px;
+      width: 90%;
+      transform: scale(0.9);
+      transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .overlay.active .result-card { transform: scale(1); }
+
+    .result-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+    }
+
+    .result-card.win::before  { background: linear-gradient(90deg, var(--success), var(--accent)); }
+    .result-card.lose::before { background: linear-gradient(90deg, var(--danger), var(--accent2)); }
+
+    .result-emoji { font-size: 3rem; margin-bottom: 12px; }
+
+    .result-title {
+      font-size: 1.8rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      margin-bottom: 8px;
+    }
+
+    .win .result-title  { color: var(--success); text-shadow: 0 0 20px rgba(0,255,157,0.5); }
+    .lose .result-title { color: var(--danger);  text-shadow: var(--glow-r); }
+
+    .result-word {
+      font-size: 1.2rem;
+      color: var(--accent);
+      letter-spacing: 0.2em;
+      margin: 12px 0;
+      text-shadow: var(--glow);
+    }
+
+    .result-msg {
+      font-size: 0.82rem;
+      color: var(--muted);
+      line-height: 1.6;
+      margin-bottom: 24px;
+    }
+
+    .btn-restart {
+      background: linear-gradient(135deg, var(--accent2), var(--accent));
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 12px 32px;
+      font-family: 'Courier New', monospace;
+      font-size: 0.9rem;
+      font-weight: 700;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.2s;
+    }
+
+    .btn-restart:hover { opacity: 0.85; transform: translateY(-2px); }
+
+    /* ── Scanline effect ── */
+    body::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0,0,0,0.03) 2px,
+        rgba(0,0,0,0.03) 4px
+      );
+      pointer-events: none;
+      z-index: 999;
+    }
+
+    /* ── Pulse animation for new letter ── */
+    @keyframes pulse-glow {
+      0%   { text-shadow: 0 0 4px var(--accent); }
+      50%  { text-shadow: 0 0 20px var(--accent), 0 0 40px var(--accent); }
+      100% { text-shadow: var(--glow); }
+    }
+
+    .letter-char.just-revealed { animation: pulse-glow 0.6s ease-out; }
+
+    /* ── Shake for wrong guess ── */
+    @keyframes shake {
+      0%,100% { transform: translateX(0); }
+      20%      { transform: translateX(-8px); }
+      40%      { transform: translateX(8px); }
+      60%      { transform: translateX(-5px); }
+      80%      { transform: translateX(5px); }
+    }
+
+    .shake { animation: shake 0.5s ease-out; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">FORCA<span>.GPT</span></div>
+  <div class="tagline">Desafio Neural · Inteligência Artificial</div>
+</header>
+
+<div class="stats">
+  <div class="stat">VITÓRIAS <span class="stat-val success" id="stat-wins">0</span></div>
+  <div class="stat">DERROTAS <span class="stat-val danger" id="stat-losses">0</span></div>
+  <div class="stat">SEQUÊNCIA <span class="stat-val" id="stat-streak">0</span></div>
+</div>
+
+<div class="game-area">
+
+  <!-- Gallows -->
+  <div class="gallows-panel">
+    <svg id="gallows-svg" viewBox="0 0 180 200">
+      <!-- Structure (always visible) -->
+      <line x1="20" y1="190" x2="160" y2="190" stroke="#1e2840" stroke-width="4" stroke-linecap="round"/>
+      <line x1="60"  y1="190" x2="60"  y2="10"  stroke="#1e2840" stroke-width="4" stroke-linecap="round"/>
+      <line x1="60"  y1="10"  x2="120" y2="10"  stroke="#1e2840" stroke-width="4" stroke-linecap="round"/>
+      <line x1="120" y1="10"  x2="120" y2="36"  stroke="#1e2840" stroke-width="4" stroke-linecap="round"/>
+      <!-- Body parts (hidden initially, revealed per wrong guess) -->
+      <!-- 1: head -->
+      <circle id="p-head" cx="120" cy="50" r="14" stroke="#00e5ff" stroke-width="2.5" fill="none" opacity="0"/>
+      <!-- 2: body -->
+      <line id="p-body" x1="120" y1="64" x2="120" y2="118" stroke="#00e5ff" stroke-width="2.5" stroke-linecap="round" opacity="0"/>
+      <!-- 3: left arm -->
+      <line id="p-larm" x1="120" y1="80" x2="96"  y2="104" stroke="#00e5ff" stroke-width="2.5" stroke-linecap="round" opacity="0"/>
+      <!-- 4: right arm -->
+      <line id="p-rarm" x1="120" y1="80" x2="144" y2="104" stroke="#00e5ff" stroke-width="2.5" stroke-linecap="round" opacity="0"/>
+      <!-- 5: left leg -->
+      <line id="p-lleg" x1="120" y1="118" x2="96"  y2="150" stroke="#00e5ff" stroke-width="2.5" stroke-linecap="round" opacity="0"/>
+      <!-- 6: right leg -->
+      <line id="p-rleg" x1="120" y1="118" x2="144" y2="150" stroke="#00e5ff" stroke-width="2.5" stroke-linecap="round" opacity="0"/>
+    </svg>
+
+    <div class="lives-label">tentativas restantes</div>
+    <div class="lives-dots" id="lives-dots"></div>
+  </div>
+
+  <!-- Right panel -->
+  <div class="right-panel">
+
+    <div class="category-badge" id="category-badge">Carregando...</div>
+
+    <div class="hint-text" id="hint-text">—</div>
+
+    <div class="word-display" id="word-display"></div>
+
+    <div class="keyboard" id="keyboard"></div>
+
+  </div>
+</div>
+
+<!-- Result overlay -->
+<div class="overlay" id="overlay">
+  <div class="result-card" id="result-card">
+    <div class="result-emoji" id="result-emoji"></div>
+    <div class="result-title" id="result-title"></div>
+    <div class="result-word"  id="result-word"></div>
+    <div class="result-msg"   id="result-msg"></div>
+    <button class="btn-restart" id="btn-restart">[ NOVO DESAFIO ]</button>
+  </div>
+</div>
+
+<script type="module">
+  // ── Word bank ──────────────────────────────────────────────────────────────
+  const WORDS = [
+    { word: 'TRANSFORMER',      category: 'Arquitetura',      hint: 'Arquitetura base dos LLMs modernos, usa mecanismo de atenção.' },
+    { word: 'BACKPROPAGATION',  category: 'Treinamento',      hint: 'Algoritmo que propaga o erro de volta pela rede para ajustar pesos.' },
+    { word: 'EMBEDDING',        category: 'Representação',    hint: 'Vetor numérico que representa palavras ou tokens em espaço contínuo.' },
+    { word: 'OVERFITTING',      category: 'Treinamento',      hint: 'Quando o modelo memoriza os dados de treino e falha na generalização.' },
+    { word: 'HALLUCINATION',    category: 'Comportamento',    hint: 'Quando um LLM gera informações falsas com aparente confiança.' },
+    { word: 'TOKENIZER',        category: 'Pré-processamento',hint: 'Divide texto em unidades menores antes de alimentar o modelo.' },
+    { word: 'SOFTMAX',          category: 'Função',           hint: 'Transforma logits em distribuição de probabilidade que soma 1.' },
+    { word: 'PERCEPTRON',       category: 'Arquitetura',      hint: 'Unidade computacional mais simples inspirada no neurônio biológico.' },
+    { word: 'CONVOLUTION',      category: 'Operação',         hint: 'Operação que detecta padrões locais em imagens usando filtros.' },
+    { word: 'DROPOUT',          category: 'Regularização',    hint: 'Técnica que desativa neurônios aleatoriamente durante o treino.' },
+    { word: 'ATTENTION',        category: 'Mecanismo',        hint: 'Permite ao modelo focar em partes relevantes da entrada dinamicamente.' },
+    { word: 'DIFFUSION',        category: 'Modelo Generativo',hint: 'Aprende a reverter processo de ruído gradual para gerar imagens.' },
+    { word: 'LATENT',           category: 'Espaço',           hint: 'Representação comprimida e abstrata dos dados num espaço oculto.' },
+    { word: 'GRADIENT',         category: 'Otimização',       hint: 'Derivada que indica a direção de maior variação da função de perda.' },
+    { word: 'INFERENCE',        category: 'Produção',         hint: 'Fase em que o modelo treinado faz previsões sobre novos dados.' },
+    { word: 'QUANTIZATION',     category: 'Otimização',       hint: 'Reduz precisão dos pesos para diminuir uso de memória e acelerar.' },
+    { word: 'DISTILLATION',     category: 'Treinamento',      hint: 'Treina modelo pequeno para imitar o comportamento de um maior.' },
+    { word: 'FINETUNING',       category: 'Treinamento',      hint: 'Ajuste fino de um modelo pré-treinado para tarefa específica.' },
+    { word: 'MULTIMODAL',       category: 'Capacidade',       hint: 'Modelo que processa múltiplos tipos de dados: texto, imagem, áudio.' },
+    { word: 'BENCHMARK',        category: 'Avaliação',        hint: 'Conjunto padronizado de testes para comparar modelos de IA.' },
+    { word: 'CHECKPOINT',       category: 'Treinamento',      hint: 'Snapshot dos pesos do modelo salvo durante o treinamento.' },
+    { word: 'HYPERPARAMETER',   category: 'Configuração',     hint: 'Parâmetro definido antes do treino, como taxa de aprendizado.' },
+    { word: 'AUTOENCODER',      category: 'Arquitetura',      hint: 'Rede que aprende a comprimir e reconstruir dados sem supervisão.' },
+    { word: 'REINFORCEMENT',    category: 'Aprendizado',      hint: 'Paradigma onde agente aprende por recompensas e penalidades.' },
+    { word: 'TEMPERATURE',      category: 'Geração',          hint: 'Controla aleatoriedade na amostragem de tokens do modelo.' },
+    { word: 'NORMALIZATION',    category: 'Técnica',          hint: 'Padroniza valores de entrada para estabilizar o treinamento.' },
+    { word: 'MOMENTUM',         category: 'Otimização',       hint: 'Acumula gradientes passados para acelerar convergência.' },
+    { word: 'ENCODER',          category: 'Componente',       hint: 'Parte da rede que comprime a entrada em representação interna.' },
+    { word: 'DECODER',          category: 'Componente',       hint: 'Parte da rede que expande representação interna para saída.' },
+    { word: 'CLUSTERING',       category: 'Aprendizado',      hint: 'Agrupa dados similares sem usar rótulos predefinidos.' },
+    { word: 'ACTIVATION',       category: 'Função',           hint: 'Introduz não-linearidade na rede: ReLU, sigmoid, tanh.' },
+    { word: 'PRUNING',          category: 'Otimização',       hint: 'Remove conexões ou neurônios redundantes para comprimir o modelo.' },
+    { word: 'SAMPLING',         category: 'Geração',          hint: 'Estratégia de selecionar próximo token: greedy, top-k, nucleus.' },
+    { word: 'TENSOR',           category: 'Estrutura',        hint: 'Generalização de matriz para múltiplas dimensões, base do PyTorch.' },
+    { word: 'PYTORCH',          category: 'Framework',        hint: 'Framework de deep learning da Meta, favorito na pesquisa.' },
+    { word: 'TENSORFLOW',       category: 'Framework',        hint: 'Framework de ML do Google, popular em produção.' },
+    { word: 'ARCHITECTURE',     category: 'Design',           hint: 'Estrutura e organização das camadas de uma rede neural.' },
+    { word: 'NEURON',           category: 'Componente',       hint: 'Unidade básica de processamento em rede neural artificial.' },
+    { word: 'DATASET',          category: 'Dados',            hint: 'Coleção de exemplos usados para treinar e avaliar modelos.' },
+    { word: 'LOGITS',           category: 'Saída',            hint: 'Scores brutos antes de aplicar softmax ou sigmoid.' },
+    { word: 'PROMPT',           category: 'Interface',        hint: 'Texto de entrada fornecido a um LLM para guiar a resposta.' },
+    { word: 'CONTEXT',          category: 'Janela',           hint: 'Limite de tokens que o modelo consegue processar de uma vez.' },
+    { word: 'VECTOR',           category: 'Matemática',       hint: 'Array unidimensional de números usado para representar dados.' },
+    { word: 'WEIGHTS',          category: 'Parâmetros',       hint: 'Valores aprendidos durante o treino que definem o comportamento.' },
+    { word: 'EPOCH',            category: 'Treinamento',      hint: 'Uma passagem completa pelo dataset inteiro durante o treino.' },
+  ];
+
+  // ── Game state ─────────────────────────────────────────────────────────────
+  const MAX_WRONG = 6;
+  const PARTS = ['p-head','p-body','p-larm','p-rarm','p-lleg','p-rleg'];
+
+  let state = {
+    entry: null, word: '', guessed: new Set(),
+    wrong: 0, over: false,
+    wins: 0, losses: 0, streak: 0,
+  };
+
+  // ── DOM refs ───────────────────────────────────────────────────────────────
+  const $wordDisplay  = document.getElementById('word-display');
+  const $keyboard     = document.getElementById('keyboard');
+  const $livesDots    = document.getElementById('lives-dots');
+  const $category     = document.getElementById('category-badge');
+  const $hint         = document.getElementById('hint-text');
+  const $overlay      = document.getElementById('overlay');
+  const $resultCard   = document.getElementById('result-card');
+  const $resultEmoji  = document.getElementById('result-emoji');
+  const $resultTitle  = document.getElementById('result-title');
+  const $resultWord   = document.getElementById('result-word');
+  const $resultMsg    = document.getElementById('result-msg');
+  const $btnRestart   = document.getElementById('btn-restart');
+  const $statWins     = document.getElementById('stat-wins');
+  const $statLosses   = document.getElementById('stat-losses');
+  const $statStreak   = document.getElementById('stat-streak');
+
+  // ── Init ───────────────────────────────────────────────────────────────────
+  function newGame() {
+    state.entry   = WORDS[Math.floor(Math.random() * WORDS.length)];
+    state.word    = state.entry.word;
+    state.guessed = new Set();
+    state.wrong   = 0;
+    state.over    = false;
+
+    $overlay.classList.remove('active');
+    renderAll();
+  }
+
+  function renderAll() {
+    renderCategory();
+    renderGallows();
+    renderLives();
+    renderWord();
+    renderKeyboard();
+  }
+
+  function renderCategory() {
+    $category.textContent = state.entry.category;
+    $category.insertAdjacentHTML('afterbegin', '◈ ');
+    $category.textContent = state.entry.category;
+
+    const span = document.createElement('span');
+    span.textContent = '◈ ';
+    $category.textContent = state.entry.category;
+    $category.prepend(span);
+
+    $hint.textContent = state.entry.hint;
+  }
+
+  function renderGallows() {
+    PARTS.forEach((id, i) => {
+      document.getElementById(id).style.opacity = i < state.wrong ? '1' : '0';
+    });
+    // Red tint when losing
+    if (state.wrong >= MAX_WRONG) {
+      PARTS.forEach(id => {
+        const el = document.getElementById(id);
+        el.style.stroke = '#ff4060';
+      });
+    } else {
+      PARTS.forEach(id => {
+        document.getElementById(id).style.stroke = '#00e5ff';
+      });
+    }
+  }
+
+  function renderLives() {
+    $livesDots.innerHTML = '';
+    const remaining = MAX_WRONG - state.wrong;
+    for (let i = 0; i < MAX_WRONG; i++) {
+      const d = document.createElement('div');
+      d.className = 'dot' + (i >= remaining ? ' lost' : '');
+      $livesDots.appendChild(d);
+    }
+  }
+
+  function renderWord() {
+    $wordDisplay.innerHTML = '';
+    const chars = state.word.split('');
+    let i = 0;
+    while (i < chars.length) {
+      if (chars[i] === ' ') {
+        const sp = document.createElement('div');
+        sp.className = 'word-space';
+        $wordDisplay.appendChild(sp);
+        i++;
+        continue;
+      }
+      const slot = document.createElement('div');
+      slot.className = 'letter-slot';
+
+      const ch = document.createElement('div');
+      ch.className = 'letter-char';
+      ch.id = `slot-${i}`;
+
+      const line = document.createElement('div');
+      line.className = 'letter-line';
+
+      if (state.guessed.has(chars[i])) {
+        ch.textContent = chars[i];
+        ch.classList.add('revealed');
+      }
+
+      slot.appendChild(ch);
+      slot.appendChild(line);
+      $wordDisplay.appendChild(slot);
+      i++;
+    }
+  }
+
+  function renderKeyboard() {
+    $keyboard.innerHTML = '';
+    const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    for (const l of letters) {
+      const btn = document.createElement('button');
+      btn.className = 'key';
+      btn.textContent = l;
+      btn.dataset.letter = l;
+      if (state.guessed.has(l)) {
+        btn.disabled = true;
+        btn.classList.add(state.word.includes(l) ? 'hit' : 'miss');
+      }
+      btn.addEventListener('click', () => guess(l));
+      $keyboard.appendChild(btn);
+    }
+  }
+
+  // ── Guess logic ────────────────────────────────────────────────────────────
+  function guess(letter) {
+    if (state.over || state.guessed.has(letter)) return;
+    state.guessed.add(letter);
+
+    const btn = $keyboard.querySelector(`[data-letter="${letter}"]`);
+
+    if (state.word.includes(letter)) {
+      // Correct
+      btn?.classList.add('hit');
+      btn && (btn.disabled = true);
+      revealLetters(letter);
+      checkWin();
+    } else {
+      // Wrong
+      state.wrong++;
+      btn?.classList.add('miss');
+      btn && (btn.disabled = true);
+      renderGallows();
+      renderLives();
+      shakeGallows();
+      checkLose();
+    }
+  }
+
+  function revealLetters(letter) {
+    state.word.split('').forEach((ch, i) => {
+      if (ch !== letter) return;
+      const el = document.getElementById(`slot-${i}`);
+      if (!el) return;
+      el.textContent = letter;
+      el.classList.add('revealed', 'just-revealed');
+      el.addEventListener('animationend', () => el.classList.remove('just-revealed'), { once: true });
+    });
+  }
+
+  function checkWin() {
+    const allRevealed = state.word.split('').every(
+      ch => ch === ' ' || state.guessed.has(ch)
+    );
+    if (!allRevealed) return;
+    state.over = true;
+    state.wins++;
+    state.streak++;
+    updateStats();
+    setTimeout(() => showResult(true), 600);
+  }
+
+  function checkLose() {
+    if (state.wrong < MAX_WRONG) return;
+    state.over = true;
+    state.losses++;
+    state.streak = 0;
+    updateStats();
+    revealAnswer();
+    setTimeout(() => showResult(false), 900);
+  }
+
+  function revealAnswer() {
+    state.word.split('').forEach((ch, i) => {
+      if (ch === ' ' || state.guessed.has(ch)) return;
+      const el = document.getElementById(`slot-${i}`);
+      if (!el) return;
+      el.textContent = ch;
+      el.classList.add('revealed', 'wrong-reveal');
+    });
+  }
+
+  function shakeGallows() {
+    const svg = document.getElementById('gallows-svg');
+    svg.classList.remove('shake');
+    void svg.offsetWidth;
+    svg.classList.add('shake');
+  }
+
+  function showResult(won) {
+    $resultCard.className = 'result-card ' + (won ? 'win' : 'lose');
+
+    if (won) {
+      $resultEmoji.textContent = ['🧠','🤖','⚡','🎯','✨'][Math.floor(Math.random()*5)];
+      $resultTitle.textContent = 'ACERTOU!';
+      const msgs = [
+        'Seu modelo convergiu com sucesso.',
+        'Loss = 0. Perfeito.',
+        'Gradient descent chegou ao mínimo global.',
+        'Inferência correta. Parâmetros bem calibrados.',
+      ];
+      $resultMsg.textContent = msgs[Math.floor(Math.random()*msgs.length)];
+    } else {
+      $resultEmoji.textContent = ['💀','🪦','📉','🔴'][Math.floor(Math.random()*4)];
+      $resultTitle.textContent = 'OVERFITTING!';
+      const msgs = [
+        'Modelo falhou na generalização. Tente novamente.',
+        'Erro de inferência fatal. Reinicializando pesos...',
+        'NaN loss detectado. Checkpoint corrompido.',
+        'Training accuracy 0%. Aumentar dataset.',
+      ];
+      $resultMsg.textContent = msgs[Math.floor(Math.random()*msgs.length)];
+    }
+
+    $resultWord.textContent = state.word;
+    $overlay.classList.add('active');
+  }
+
+  function updateStats() {
+    $statWins.textContent   = state.wins;
+    $statLosses.textContent = state.losses;
+    $statStreak.textContent = state.streak;
+
+    $statStreak.className = 'stat-val' + (state.streak >= 3 ? ' success' : '');
+  }
+
+  // ── Keyboard input ─────────────────────────────────────────────────────────
+  document.addEventListener('keydown', e => {
+    const l = e.key.toUpperCase();
+    if (/^[A-Z]$/.test(l)) guess(l);
+  });
+
+  $btnRestart.addEventListener('click', newGame);
+
+  // ── Start ──────────────────────────────────────────────────────────────────
+  newGame();
+</script>
+</body>
+</html>
